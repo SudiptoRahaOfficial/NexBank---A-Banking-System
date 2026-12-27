@@ -292,6 +292,14 @@ async function resendVerifyEmailController(req, res) {
 		})
 	}
 
+	// validating field type
+	if (typeof email !== 'string') {
+		return res.status(400).json({
+			message: 'Email must be a string',
+			status: 'failed',
+		})
+	}
+
 	// normalizing email
 	const normalizedEmail = email.trim().toLowerCase()
 
