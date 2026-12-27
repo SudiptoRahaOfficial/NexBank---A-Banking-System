@@ -420,7 +420,9 @@ async function signinController(req, res) {
 
 	try {
 		// finding user to db by email
-		const user = await userModel.findOne({ email: normalizedEmail })
+		const user = await userModel
+			.findOne({ email: normalizedEmail })
+			.select('+systemUser')
 
 		// returning error response if user not found
 		if (!user) {
@@ -567,7 +569,7 @@ async function refreshTokenController(req, res) {
 		}
 
 		// checking for the user to db
-		const user = await userModel.findById(id)
+		const user = await userModel.findById(id).select('+systemUser')
 
 		// returning response with error if user not found
 		if (!user) {
