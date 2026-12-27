@@ -17,6 +17,8 @@ export function AuthProvider({ children }) {
 	const [user, setUser] = useState(null)
 	// true until the existing session has been checked
 	const [isLoading, setIsLoading] = useState(true)
+	// true when the session check itself failed
+	const [sessionError, setSessionError] = useState(false)
 
 	useEffect(() => {
 		let isActive = true
@@ -26,8 +28,9 @@ export function AuthProvider({ children }) {
 			try {
 				const data = await refreshSession()
 				if (isActive) setUser(data.user)
-			} catch {
-				// no restorable session: stay signed out
+			} catch (error) {
+				// 401 just means signed out, anything else is a real failure
+				if (isActive && error.status !== 401) setSessionError(true)
 			} finally {
 				if (isActive) setIsLoading(false)
 			}
@@ -43,6 +46,7 @@ export function AuthProvider({ children }) {
 
 	const signin = useCallback(async (credentials) => {
 		const data = await authService.signin(credentials)
+		setSessionError(false)
 		setUser(data.user)
 		return data
 	}, [])
@@ -61,6 +65,7 @@ export function AuthProvider({ children }) {
 		() => ({
 			user,
 			isLoading,
+			sessionError,
 			isAuthenticated: Boolean(user),
 			// these three don't change auth state
 			signup: authService.signup,
@@ -70,7 +75,7 @@ export function AuthProvider({ children }) {
 			signout,
 			signoutAll,
 		}),
-		[user, isLoading, signin, signout, signoutAll],
+		[user, isLoading, sessionError, signin, signout, signoutAll],
 	)
 
 	return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

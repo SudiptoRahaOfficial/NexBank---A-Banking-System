@@ -3,3 +3,13 @@
 html {
     scroll-behavior: smooth;
 }
+
+@keyframes nexbank-loading {
+    0% {
+        transform: translateX(-100%);
+    }
+
+    100% {
+        transform: translateX(200%);
+    }
+}
