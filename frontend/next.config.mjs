@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-	allowedDevOrigins: ['192.168.1.101'],
+	allowedDevOrigins: ['192.168.1.103'],
 	cacheComponents: true,
 	partialPrefetching: true,
 	reactCompiler: true,
@@ -11,6 +11,14 @@ const nextConfig = {
 				as: '*.css',
 			},
 		},
+	},
+	async rewrites() {
+		return [
+			{
+				source: '/api/:path*',
+				destination: `${process.env.API_URL}/api/:path*`,
+			},
+		]
 	},
 }
 
