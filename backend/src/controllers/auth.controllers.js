@@ -430,14 +430,6 @@ async function signinController(req, res) {
 			})
 		}
 
-		// returning failed response if email not verified
-		if (!user.verified) {
-			return res.status(401).json({
-				message: 'Email not verified',
-				status: 'failed',
-			})
-		}
-
 		// checking for password valid/invalid
 		const isPasswordValid = await bcrypt.compare(password, user.password)
 
@@ -445,6 +437,14 @@ async function signinController(req, res) {
 		if (!isPasswordValid) {
 			return res.status(401).json({
 				message: 'Invalid email or password',
+				status: 'failed',
+			})
+		}
+
+		// returning failed response if email not verified
+		if (!user.verified) {
+			return res.status(401).json({
+				message: 'Email not verified',
 				status: 'failed',
 			})
 		}
