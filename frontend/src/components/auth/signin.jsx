@@ -1,7 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import {
 	ArrowRight,
 	Eye,
@@ -9,10 +10,16 @@ import {
 	Landmark,
 	ShieldCheck,
 	AlertCircle,
-	UserRound,
+	CheckCircle2,
+	Mail,
 } from 'lucide-react'
+import { useAuth } from '@/context/AuthContext'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+const FIELD_ORDER = ['email', 'password']
+
+const AFTER_SIGNIN_PATH = '/dashboard'
 
 const inputBaseClass =
 	'h-11 w-full rounded-xl border bg-white px-3.5 text-sm text-[#202B49] outline-none transition-colors placeholder:text-slate-400 focus-visible:ring-4'
@@ -27,14 +34,15 @@ const labelClass = 'mb-2 block text-sm font-medium text-[#202B49]'
 
 function validate(formData) {
 	const errors = {}
-	const identifier = formData.identifier.trim()
+	const email = formData.email.trim()
 
-	if (!identifier) {
-		errors.identifier = 'Enter your username or email address.'
-	} else if (identifier.includes('@') && !EMAIL_REGEX.test(identifier)) {
-		errors.identifier = 'Enter a valid email address.'
+	if (!email) {
+		errors.email = 'Please enter your email address.'
+	} else if (!EMAIL_REGEX.test(email)) {
+		errors.email = 'Enter a valid email address.'
 	}
 
+	// no strength rules here: the server decides if the password is correct
 	if (!formData.password) {
 		errors.password = 'Please enter your password.'
 	}
@@ -121,20 +129,33 @@ function PasswordInput({ value, onChange, onBlur, error, inputRef }) {
 	)
 }
 
-export default function Signin() {
+function SigninContent() {
+	const router = useRouter()
+	const searchParams = useSearchParams()
+	const { signin, isAuthenticated } = useAuth()
+
+	const justVerified = searchParams.get('verified') === 'true'
+
 	const [formData, setFormData] = useState({
-		identifier: '',
+		email: '',
 		password: '',
 	})
 
 	const [touched, setTouched] = useState({})
 	const [submitted, setSubmitted] = useState(false)
 	const [isSubmitting, setIsSubmitting] = useState(false)
-	const [feedback, setFeedback] = useState('')
+	const [serverError, setServerError] = useState('')
+	const [needsVerification, setNeedsVerification] = useState(false)
 
 	const inputRefs = useRef({})
 
 	const errors = validate(formData)
+	const normalizedEmail = formData.email.trim().toLowerCase()
+
+	// single redirect point: after signin, or if already signed in
+	useEffect(() => {
+		if (isAuthenticated) router.replace(AFTER_SIGNIN_PATH)
+	}, [isAuthenticated, router])
 
 	const getError = (field) => {
 		if (!submitted && !touched[field]) return ''
@@ -149,7 +170,7 @@ export default function Signin() {
 			[name]: value,
 		}))
 
-		setFeedback('')
+		setServerError('')
 	}
 
 	const handleBlur = (event) => {
@@ -167,11 +188,12 @@ export default function Signin() {
 		if (isSubmitting) return
 
 		setSubmitted(true)
-		setFeedback('')
+		setServerError('')
+		setNeedsVerification(false)
 
 		const validationErrors = validate(formData)
 
-		const firstInvalidField = ['identifier', 'password'].find(
+		const firstInvalidField = FIELD_ORDER.find(
 			(field) => validationErrors[field],
 		)
 
@@ -180,20 +202,19 @@ export default function Signin() {
 			return
 		}
 
-		// UI-only placeholder. Replace with the actual sign-in API request.
 		setIsSubmitting(true)
 
 		try {
-			await new Promise((resolve) => {
-				setTimeout(resolve, 900)
+			await signin({
+				email: normalizedEmail,
+				password: formData.password,
 			})
 
-			setFeedback(
-				'The sign-in UI is ready. Connect the authentication API to sign in.',
-			)
-		} catch {
-			setFeedback('We could not complete your request. Please try again.')
-		} finally {
+			// stay in the submitting state: the effect above redirects
+		} catch (error) {
+			setServerError(error.message)
+			// TODO: use a backend error code instead of matching the message
+			setNeedsVerification(error.message === 'Email not verified')
 			setIsSubmitting(false)
 		}
 	}
@@ -259,17 +280,32 @@ export default function Signin() {
 						noValidate
 						className='space-y-5'
 					>
-						{/* Username or email */}
+						{/* Verification success */}
+						{justVerified && !serverError && (
+							<div
+								role='status'
+								className='flex items-start gap-2.5 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm leading-5 text-green-800'
+							>
+								<CheckCircle2
+									size={17}
+									className='mt-0.5 shrink-0'
+									aria-hidden='true'
+								/>
+								<p>Email verified. You can now sign in.</p>
+							</div>
+						)}
+
+						{/* Email */}
 						<div>
 							<label
-								htmlFor='identifier'
+								htmlFor='email'
 								className={labelClass}
 							>
-								Username or email address
+								Email address
 							</label>
 
 							<div className='relative'>
-								<UserRound
+								<Mail
 									size={17}
 									className='pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400'
 									aria-hidden='true'
@@ -277,28 +313,26 @@ export default function Signin() {
 
 								<input
 									ref={(element) => {
-										inputRefs.current.identifier = element
+										inputRefs.current.email = element
 									}}
-									id='identifier'
-									name='identifier'
-									type='text'
-									value={formData.identifier}
+									id='email'
+									name='email'
+									type='email'
+									value={formData.email}
 									onChange={updateField}
 									onBlur={handleBlur}
 									autoComplete='username'
-									placeholder='Enter username or email'
+									placeholder='you@example.com'
 									maxLength={254}
 									required
-									aria-invalid={Boolean(
-										getError('identifier'),
-									)}
+									aria-invalid={Boolean(getError('email'))}
 									aria-describedby={
-										getError('identifier')
-											? 'identifier-error'
+										getError('email')
+											? 'email-error'
 											: undefined
 									}
 									className={`h-11 w-full rounded-xl border bg-white pl-10 pr-3 text-sm text-[#202B49] outline-none transition-colors placeholder:text-slate-400 focus-visible:ring-4 ${
-										getError('identifier')
+										getError('email')
 											? inputErrorClass
 											: inputNormalClass
 									}`}
@@ -306,8 +340,8 @@ export default function Signin() {
 							</div>
 
 							<FieldError
-								id='identifier-error'
-								message={getError('identifier')}
+								id='email-error'
+								message={getError('email')}
 							/>
 						</div>
 
@@ -322,14 +356,22 @@ export default function Signin() {
 							}}
 						/>
 
-						{/* Feedback */}
-						{feedback && (
+						{/* Server error */}
+						{serverError && (
 							<div
-								role='status'
-								aria-live='polite'
-								className='rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-5 text-amber-800'
+								role='alert'
+								className='rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-5 text-red-700'
 							>
-								{feedback}
+								{serverError}
+
+								{needsVerification && (
+									<Link
+										href={`/verify-email?email=${encodeURIComponent(normalizedEmail)}`}
+										className='mt-1 block font-semibold underline'
+									>
+										Verify your email
+									</Link>
+								)}
 							</div>
 						)}
 
@@ -366,5 +408,32 @@ export default function Signin() {
 				</section>
 			</div>
 		</main>
+	)
+}
+
+function SigninFallback() {
+	return (
+		<main className='flex min-h-dvh items-center justify-center bg-[#F4F6FB] px-4'>
+			<div
+				role='status'
+				aria-label='Loading sign in'
+				className='flex items-center gap-3 rounded-xl border border-[#E2E5F0] bg-white px-5 py-4 text-sm text-slate-600 shadow-sm'
+			>
+				<span
+					aria-hidden='true'
+					className='h-5 w-5 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600'
+				/>
+				Loading sign in...
+			</div>
+		</main>
+	)
+}
+
+// useSearchParams needs a Suspense boundary
+export default function Signin() {
+	return (
+		<Suspense fallback={<SigninFallback />}>
+			<SigninContent />
+		</Suspense>
 	)
 }
