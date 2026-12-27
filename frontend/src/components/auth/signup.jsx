@@ -14,6 +14,7 @@ import {
 	Mail,
 	UserRound,
 } from 'lucide-react'
+import { useAuth } from '@/context/AuthContext'
 
 const USERNAME_MAX_LENGTH = 15
 
@@ -191,6 +192,7 @@ function PasswordInput({
 
 export default function Signup() {
 	const router = useRouter()
+	const { signup } = useAuth()
 
 	const [formData, setFormData] = useState({
 		username: '',
@@ -203,11 +205,16 @@ export default function Signup() {
 	const [submitted, setSubmitted] = useState(false)
 	const [passwordFocused, setPasswordFocused] = useState(false)
 	const [serverMessage, setServerMessage] = useState('')
+	const [emailTaken, setEmailTaken] = useState(false)
 	const [isSubmitting, setIsSubmitting] = useState(false)
 
 	const inputRefs = useRef({})
 
 	const errors = validate(formData)
+
+	// same normalization as the backend
+	const normalizedEmail = formData.email.trim().toLowerCase()
+	const verifyEmailUrl = `/verify-email?email=${encodeURIComponent(normalizedEmail)}`
 
 	const getError = (field) => {
 		if (!submitted && !touched[field]) return ''
@@ -245,6 +252,7 @@ export default function Signup() {
 
 		setSubmitted(true)
 		setServerMessage('')
+		setEmailTaken(false)
 
 		const validationErrors = validate(formData)
 
@@ -260,21 +268,19 @@ export default function Signup() {
 		setIsSubmitting(true)
 
 		try {
-			// UI-only placeholder: replace with the actual signup API request.
-			await new Promise((resolve) => {
-				setTimeout(resolve, 900)
+			await signup({
+				// the backend field is "name"
+				name: formData.username.trim(),
+				email: normalizedEmail,
+				password: formData.password,
 			})
 
-			router.push(
-				`/verify-email?email=${encodeURIComponent(
-					formData.email.trim(),
-				)}`,
-			)
-		} catch {
-			setServerMessage(
-				'We could not complete your request. Please try again.',
-			)
-		} finally {
+			// stay in the submitting state until the next page takes over
+			router.push(verifyEmailUrl)
+		} catch (error) {
+			// ApiError already carries a readable message
+			setServerMessage(error.message)
+			setEmailTaken(error.status === 409)
 			setIsSubmitting(false)
 		}
 	}
@@ -579,6 +585,15 @@ export default function Signup() {
 								className='rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-5 text-amber-800'
 							>
 								{serverMessage}
+
+								{emailTaken && (
+									<Link
+										href={verifyEmailUrl}
+										className='mt-1 block font-semibold underline'
+									>
+										Not verified yet? Verify your email
+									</Link>
+								)}
 							</div>
 						)}
 
