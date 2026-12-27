@@ -67,6 +67,7 @@ export function AuthProvider({ children }) {
 			isLoading,
 			sessionError,
 			isAuthenticated: Boolean(user),
+			isSystemUser: user?.systemUser === true,
 			// these three don't change auth state
 			signup: authService.signup,
 			verifyEmail: authService.verifyEmail,
