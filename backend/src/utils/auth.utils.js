@@ -14,7 +14,12 @@ function generateSecureOTP(length = 6) {
 	return crypto.randomInt(min, max + 1).toString()
 }
 
+// function for token hashing
+const hashToken = (token) =>
+	crypto.createHash('sha256').update(token).digest('hex')
+
 // exporting functions
 module.exports = {
 	generateSecureOTP,
+	hashToken,
 }

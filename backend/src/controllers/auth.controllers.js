@@ -5,13 +5,14 @@
 
 // importing dependencis
 const bcrypt = require('bcryptjs')
+const crypto = require('crypto')
 const jwt = require('jsonwebtoken')
 const config = require('../config/env.config')
 const securityConfigs = require('../config/security.config')
 const userModel = require('../models/user.model')
 const otpModel = require('../models/otp.model')
 const sessionModel = require('../models/session.model')
-const { generateSecureOTP } = require('../utils/auth.utils')
+const { generateSecureOTP, hashToken } = require('../utils/auth.utils')
 const {
 	sendSignupEmail,
 	sendSigninEmail,
@@ -456,12 +457,11 @@ async function signinController(req, res) {
 				sessionId: session._id,
 			},
 			config.JWT_REFRESH_TOKEN_SECRET,
-			{ expiresIn: '7d' },
+			{ expiresIn: '7d', jwtid: crypto.randomUUID() },
 		)
 
 		// hashing & storing refresh token at session
-		const refreshTokenHash = await bcrypt.hash(refreshToken, 10)
-		session.refreshTokenHash = refreshTokenHash
+		session.refreshTokenHash = hashToken(refreshToken)
 		await session.save()
 
 		// setting refreshToken to browser's cookie
@@ -584,20 +584,6 @@ async function refreshTokenController(req, res) {
 			})
 		}
 
-		// checking refresh token against stored session hash
-		const isRefreshTokenValid = await bcrypt.compare(
-			refreshToken,
-			session.refreshTokenHash,
-		)
-
-		// returning failed response if refresh token doesn't match
-		if (!isRefreshTokenValid) {
-			return res.status(401).json({
-				message: 'Invalid refresh token',
-				status: 'failed',
-			})
-		}
-
 		// generating a new refresh token
 		const newRefreshToken = jwt.sign(
 			{
@@ -606,13 +592,32 @@ async function refreshTokenController(req, res) {
 				sessionId: session._id,
 			},
 			config.JWT_REFRESH_TOKEN_SECRET,
-			{ expiresIn: '7d' },
+			{ expiresIn: '7d', jwtid: crypto.randomUUID() },
 		)
 
-		// hashing & storing refresh token to db
-		const newRefreshTokenHash = await bcrypt.hash(newRefreshToken, 10)
-		session.refreshTokenHash = newRefreshTokenHash
-		await session.save()
+		// comparing and replacing the stored hash in one atomic operation
+		const rotatedSession = await sessionModel.findOneAndUpdate(
+			{
+				_id: session._id,
+				revoked: false,
+				refreshTokenHash: hashToken(refreshToken),
+			},
+			{ $set: { refreshTokenHash: hashToken(newRefreshToken) } },
+			{ new: true },
+		)
+
+		// an old token was reused: revoking the session
+		if (!rotatedSession) {
+			await sessionModel.updateOne(
+				{ _id: session._id },
+				{ revoked: true },
+			)
+
+			return res.status(401).json({
+				message: 'Invalid refresh token',
+				status: 'failed',
+			})
+		}
 
 		// setting new refreshToken to browser's cookie
 		res.cookie('refreshToken', newRefreshToken, {
@@ -728,10 +733,8 @@ async function signoutController(req, res) {
 		}
 
 		// checking refresh token against stored session hash
-		const isRefreshTokenValid = await bcrypt.compare(
-			refreshToken,
-			session.refreshTokenHash,
-		)
+		const isRefreshTokenValid =
+			hashToken(refreshToken) === session.refreshTokenHash
 
 		// returning failed response if refresh token doesn't match
 		if (!isRefreshTokenValid) {
@@ -839,10 +842,8 @@ async function signoutAllController(req, res) {
 		}
 
 		// checking refresh token against stored session hash
-		const isRefreshTokenValid = await bcrypt.compare(
-			refreshToken,
-			session.refreshTokenHash,
-		)
+		const isRefreshTokenValid =
+			hashToken(refreshToken) === session.refreshTokenHash
 
 		// returning failed response if refresh token doesn't match
 		if (!isRefreshTokenValid) {
