@@ -39,5 +39,8 @@ export function signout() {
 }
 
 export function signoutAll() {
-	return endSession('/auth/signout-all')
+	return withSessionLock(async () => {
+		await http.post('/auth/signout-all')
+		setAccessToken(null)
+	})
 }
