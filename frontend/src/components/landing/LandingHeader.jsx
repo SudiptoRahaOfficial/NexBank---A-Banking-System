@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, Landmark, Menu, X } from 'lucide-react'
+import { useAuth } from '@/context/AuthContext'
 
 const navigationLinks = [
 	{ label: 'Features', href: '#features' },
@@ -41,6 +42,9 @@ const styles = {
 
 	mobileLink:
 		'flex min-h-11 items-center rounded-lg px-3 py-3 text-sm font-medium text-[#475569] transition-colors hover:bg-[#F4F6FB] hover:text-[#4F46E5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5]',
+
+	// shown while the session is being checked
+	actionSkeleton: 'h-10 animate-pulse rounded-lg bg-[#E2E5F0]',
 }
 
 function Brand({ onNavigate }) {
@@ -82,31 +86,62 @@ function DesktopNavigation() {
 	)
 }
 
+function DashboardLink({ onNavigate }) {
+	return (
+		<Link
+			href='/dashboard'
+			className={styles.getStarted}
+			onClick={onNavigate}
+		>
+			Dashboard
+			<ArrowRight
+				size={16}
+				aria-hidden='true'
+			/>
+		</Link>
+	)
+}
+
 function DesktopActions() {
+	const { isLoading, isAuthenticated } = useAuth()
+
 	return (
 		<div className='hidden items-center gap-2 md:flex'>
-			<Link
-				href='/signin'
-				className={styles.signIn}
-			>
-				Sign in
-			</Link>
-
-			<Link
-				href='/signup'
-				className={styles.getStarted}
-			>
-				Get started
-				<ArrowRight
-					size={16}
+			{isLoading ? (
+				<div
 					aria-hidden='true'
+					className={`${styles.actionSkeleton} w-32`}
 				/>
-			</Link>
+			) : isAuthenticated ? (
+				<DashboardLink />
+			) : (
+				<>
+					<Link
+						href='/signin'
+						className={styles.signIn}
+					>
+						Sign in
+					</Link>
+
+					<Link
+						href='/signup'
+						className={styles.getStarted}
+					>
+						Get started
+						<ArrowRight
+							size={16}
+							aria-hidden='true'
+						/>
+					</Link>
+				</>
+			)}
 		</div>
 	)
 }
 
 function MobileNavigation({ id, open, onNavigate }) {
+	const { isLoading, isAuthenticated } = useAuth()
+
 	if (!open) {
 		return null
 	}
@@ -131,26 +166,43 @@ function MobileNavigation({ id, open, onNavigate }) {
 					</a>
 				))}
 
-				<div className='mt-3 grid grid-cols-2 gap-3 border-t border-[#E2E5F0] pt-4'>
-					<Link
-						href='/signin'
-						className={`${styles.signIn} border border-[#E2E5F0]`}
-						onClick={onNavigate}
-					>
-						Sign in
-					</Link>
-
-					<Link
-						href='/signup'
-						className={styles.getStarted}
-						onClick={onNavigate}
-					>
-						Get started
-						<ArrowRight
-							size={15}
+				<div
+					className={`mt-3 grid gap-3 border-t border-[#E2E5F0] pt-4 ${
+						isLoading || isAuthenticated
+							? 'grid-cols-1'
+							: 'grid-cols-2'
+					}`}
+				>
+					{isLoading ? (
+						<div
 							aria-hidden='true'
+							className={styles.actionSkeleton}
 						/>
-					</Link>
+					) : isAuthenticated ? (
+						<DashboardLink onNavigate={onNavigate} />
+					) : (
+						<>
+							<Link
+								href='/signin'
+								className={`${styles.signIn} border border-[#E2E5F0]`}
+								onClick={onNavigate}
+							>
+								Sign in
+							</Link>
+
+							<Link
+								href='/signup'
+								className={styles.getStarted}
+								onClick={onNavigate}
+							>
+								Get started
+								<ArrowRight
+									size={15}
+									aria-hidden='true'
+								/>
+							</Link>
+						</>
+					)}
 				</div>
 			</nav>
 		</div>
