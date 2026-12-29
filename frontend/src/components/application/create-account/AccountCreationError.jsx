@@ -3,7 +3,11 @@
 import Link from 'next/link'
 import { AlertTriangle, ArrowLeft, RefreshCw } from 'lucide-react'
 
-export default function AccountCreationError({ message, onRetry }) {
+export default function AccountCreationError({
+	message,
+	onRetry,
+	canRetry = true,
+}) {
 	return (
 		<section
 			aria-labelledby='account-creation-error-title'
@@ -20,7 +24,7 @@ export default function AccountCreationError({ message, onRetry }) {
 				</div>
 
 				<span className='mt-5 rounded-full bg-[#FEF2F2] px-3 py-1 text-xs font-semibold text-[#DC2626]'>
-					Creation Failed
+					{canRetry ? 'Creation Failed' : 'Not Confirmed'}
 				</span>
 
 				<h2
@@ -62,17 +66,19 @@ export default function AccountCreationError({ message, onRetry }) {
 
 			{/* Recovery Actions */}
 			<div className='mt-7 flex flex-col gap-3 sm:flex-row'>
-				<button
-					type='button'
-					onClick={onRetry}
-					className='inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-lg bg-[#4F46E5] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#4338CA] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5]'
-				>
-					<RefreshCw
-						size={17}
-						aria-hidden='true'
-					/>
-					Try Again
-				</button>
+				{canRetry && (
+					<button
+						type='button'
+						onClick={onRetry}
+						className='inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#4F46E5] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#4338CA] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5]'
+					>
+						<RefreshCw
+							size={17}
+							aria-hidden='true'
+						/>
+						Try Again
+					</button>
+				)}
 
 				<Link
 					href='/accounts'

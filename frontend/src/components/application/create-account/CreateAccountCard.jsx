@@ -8,19 +8,36 @@ import {
 	ShieldCheck,
 	Wallet,
 } from 'lucide-react'
+import { useAccounts } from '@/context/AccountContext'
 
 import AccountCreationConfirmation from './AccountCreationConfirmation'
 import AccountCreationSuccess from './AccountCreationSuccess'
 import AccountCreationError from './AccountCreationError'
 
-import { MOCK_CREATE_ACCOUNT_RESPONSE } from './create-account.data'
+import { ACCOUNT_DEFAULTS } from './create-account.data'
+
+function toCreationError(error) {
+	// only a 4xx proves that the server rejected the request
+	const isRejected = error.status >= 400 && error.status < 500
+
+	if (isRejected) {
+		return { message: error.message, canRetry: true }
+	}
+
+	// timeout, network or server error: the account may already exist
+	return {
+		message:
+			'We could not confirm whether your account was created. Check your accounts before trying again.',
+		canRetry: false,
+	}
+}
 
 export default function CreateAccountCard() {
-	const [isConfirmationOpen, setIsConfirmationOpen] = useState(false)
+	const { createAccount, isCreating } = useAccounts()
 
-	const [creationStatus, setCreationStatus] = useState('IDLE')
+	const [isConfirmationOpen, setIsConfirmationOpen] = useState(false)
 	const [createdAccount, setCreatedAccount] = useState(null)
-	const [errorMessage, setErrorMessage] = useState('')
+	const [creationError, setCreationError] = useState(null)
 
 	// Open the confirmation dialog.
 	function handleOpenConfirmation() {
@@ -29,55 +46,40 @@ export default function CreateAccountCard() {
 
 	// Close the confirmation dialog.
 	function handleCancelConfirmation() {
+		if (isCreating) return
 		setIsConfirmationOpen(false)
 	}
 
-	// Demonstrate the account creation flow using the documented mock response.
-	function handleConfirmCreation() {
-		setIsConfirmationOpen(false)
-		setCreationStatus('LOADING')
-		setErrorMessage('')
+	// Create the account, keeping the dialog open while the request runs.
+	async function handleConfirmCreation() {
+		if (isCreating) return
 
 		try {
-			const response = MOCK_CREATE_ACCOUNT_RESPONSE
-
-			if (response.status !== 'success' || !response.account) {
-				throw new Error(
-					'Unable to process the account creation response.',
-				)
-			}
-
-			setCreatedAccount(response.account)
-			setCreationStatus('SUCCESS')
+			const account = await createAccount()
+			setCreatedAccount(account)
 		} catch (error) {
-			setCreatedAccount(null)
-			setErrorMessage(
-				error instanceof Error
-					? error.message
-					: 'Something went wrong. Please try again.',
-			)
-			setCreationStatus('ERROR')
+			setCreationError(toCreationError(error))
+		} finally {
+			setIsConfirmationOpen(false)
 		}
 	}
 
 	// Reset the flow so the user can retry.
 	function handleRetry() {
-		setCreatedAccount(null)
-		setErrorMessage('')
-		setCreationStatus('IDLE')
-		setIsConfirmationOpen(false)
+		setCreationError(null)
 	}
 
 	// Display the success screen.
-	if (creationStatus === 'SUCCESS') {
+	if (createdAccount) {
 		return <AccountCreationSuccess account={createdAccount} />
 	}
 
 	// Display the error screen.
-	if (creationStatus === 'ERROR') {
+	if (creationError) {
 		return (
 			<AccountCreationError
-				message={errorMessage}
+				message={creationError.message}
+				canRetry={creationError.canRetry}
 				onRetry={handleRetry}
 			/>
 		)
@@ -155,7 +157,9 @@ export default function CreateAccountCard() {
 						{/* Currency */}
 						<div className='flex items-center gap-3 p-4'>
 							<div className='flex size-10 shrink-0 items-center justify-center rounded-lg bg-[#F4F6FB] text-[#4F46E5]'>
-								<span className='text-sm font-bold'>৳</span>
+								<span className='text-sm font-bold'>
+									{ACCOUNT_DEFAULTS.currencySymbol}
+								</span>
 							</div>
 
 							<div className='min-w-0 flex-1'>
@@ -164,12 +168,12 @@ export default function CreateAccountCard() {
 								</p>
 
 								<p className='mt-0.5 text-xs text-[#6B7280]'>
-									Bangladeshi Taka
+									{ACCOUNT_DEFAULTS.currencyName}
 								</p>
 							</div>
 
 							<span className='text-sm font-semibold text-[#202B49]'>
-								BDT
+								{ACCOUNT_DEFAULTS.currency}
 							</span>
 						</div>
 
@@ -193,7 +197,7 @@ export default function CreateAccountCard() {
 							</div>
 
 							<span className='rounded-full bg-[#DCFCE7] px-2.5 py-1 text-xs font-semibold text-[#15803D]'>
-								ACTIVE
+								{ACCOUNT_DEFAULTS.status}
 							</span>
 						</div>
 					</div>
@@ -239,8 +243,9 @@ export default function CreateAccountCard() {
 								/>
 
 								<span>
-									Your account will use BDT currency and have
-									ACTIVE status.
+									Your account will use{' '}
+									{ACCOUNT_DEFAULTS.currency} currency and
+									have {ACCOUNT_DEFAULTS.status} status.
 								</span>
 							</li>
 						</ul>
@@ -270,7 +275,7 @@ export default function CreateAccountCard() {
 				<AccountCreationConfirmation
 					onCancel={handleCancelConfirmation}
 					onConfirm={handleConfirmCreation}
-					isLoading={creationStatus === 'LOADING'}
+					isLoading={isCreating}
 				/>
 			)}
 		</>

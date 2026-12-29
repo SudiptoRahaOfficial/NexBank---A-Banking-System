@@ -1,7 +1,21 @@
+'use client'
+
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, Check, CheckCircle2, Copy, Landmark } from 'lucide-react'
 
 export default function AccountCreationSuccess({ account }) {
+	const [isCopied, setIsCopied] = useState(false)
+
+	// reset the copy confirmation after two seconds
+	useEffect(() => {
+		if (!isCopied) return
+
+		const timerId = setTimeout(() => setIsCopied(false), 2000)
+
+		return () => clearTimeout(timerId)
+	}, [isCopied])
+
 	async function handleCopyAccountId() {
 		if (!account?.id || !navigator.clipboard?.writeText) {
 			return
@@ -9,6 +23,7 @@ export default function AccountCreationSuccess({ account }) {
 
 		try {
 			await navigator.clipboard.writeText(account.id)
+			setIsCopied(true)
 		} catch {
 			// Clipboard access may be unavailable in some environments.
 		}
@@ -83,13 +98,25 @@ export default function AccountCreationSuccess({ account }) {
 								<button
 									type='button'
 									onClick={handleCopyAccountId}
-									aria-label='Copy account ID'
-									className='flex size-9 shrink-0 items-center justify-center rounded-lg text-[#6B7280] transition-colors hover:bg-white hover:text-[#4F46E5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5]'
+									aria-label={
+										isCopied
+											? 'Account ID copied'
+											: 'Copy account ID'
+									}
+									className='flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#6B7280] transition-colors hover:bg-white hover:text-[#4F46E5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5]'
 								>
-									<Copy
-										size={16}
-										aria-hidden='true'
-									/>
+									{isCopied ? (
+										<Check
+											size={16}
+											className='text-[#15803D]'
+											aria-hidden='true'
+										/>
+									) : (
+										<Copy
+											size={16}
+											aria-hidden='true'
+										/>
+									)}
 								</button>
 							)}
 						</div>

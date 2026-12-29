@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef } from 'react'
 import { AlertCircle, ArrowRight, LoaderCircle, X } from 'lucide-react'
+import { ACCOUNT_DEFAULTS } from './create-account.data'
 
 export default function AccountCreationConfirmation({
 	onCancel,
@@ -24,6 +25,11 @@ export default function AccountCreationConfirmation({
 			previouslyFocusedElement?.focus?.()
 		}
 	}, [])
+
+	// Disabled buttons cannot hold focus, so keep it on the dialog while loading.
+	useEffect(() => {
+		if (isLoading) dialogRef.current?.focus()
+	}, [isLoading])
 
 	// Handle keyboard interactions.
 	function handleKeyDown(event) {
@@ -128,7 +134,7 @@ export default function AccountCreationConfirmation({
 						</span>
 
 						<span className='rounded-full bg-[#DCFCE7] px-2.5 py-1 text-xs font-semibold text-[#15803D]'>
-							ACTIVE
+							{ACCOUNT_DEFAULTS.status}
 						</span>
 					</div>
 
@@ -138,7 +144,7 @@ export default function AccountCreationConfirmation({
 						</span>
 
 						<span className='text-sm font-semibold text-[#202B49]'>
-							BDT
+							{ACCOUNT_DEFAULTS.currency}
 						</span>
 					</div>
 				</div>

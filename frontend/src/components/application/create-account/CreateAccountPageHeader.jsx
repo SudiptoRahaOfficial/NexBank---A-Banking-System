@@ -8,7 +8,7 @@ export default function CreateAccountPageHeader() {
 				{/* NexBank Brand */}
 				<Link
 					href='/dashboard'
-					aria-label='NexBank - Back to Accounts'
+					aria-label='NexBank - dashboard'
 					className='group flex items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#4F46E5]'
 				>
 					<span className='flex size-10 items-center justify-center rounded-xl bg-[#4F46E5] text-white transition-colors group-hover:bg-[#4338CA]'>

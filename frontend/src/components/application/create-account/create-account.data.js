@@ -1,11 +1,8 @@
-export const MOCK_CREATE_ACCOUNT_RESPONSE = {
-	message: 'Account created successfully',
-	status: 'success',
-
-	account: {
-		id: '6ae2048701c1ae1bf4884cbe',
-		user: '6ae1ff0a01c1ae1bf4884cba',
-		status: 'ACTIVE',
-		currency: 'BDT',
-	},
+// what the backend assigns to every new account (display only, never sent)
+// keep in sync with the defaults in the backend account model
+export const ACCOUNT_DEFAULTS = {
+	currency: 'BDT',
+	currencyName: 'Bangladeshi Taka',
+	currencySymbol: '৳',
+	status: 'ACTIVE',
 }
